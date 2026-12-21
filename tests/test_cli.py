@@ -1,0 +1,57 @@
+"""Tests for the ``quillmcp`` launcher."""
+
+from __future__ import annotations
+
+import pytest
+
+from quillmcp import cli, list_servers
+
+
+def test_every_bundled_server_has_an_entry_script():
+    for name in list_servers():
+        assert cli.entry_point(name) in ("mcp_server.py", "server.py")
+
+
+def test_list_prints_servers(capsys):
+    assert cli.main(["list"]) == 0
+    assert capsys.readouterr().out.split() == list_servers()
+
+
+def test_run_unknown_server_fails_cleanly(capsys):
+    assert cli.main(["run", "nope"]) == 2
+    assert "Unknown QuillMCP server" in capsys.readouterr().err
+
+
+def test_run_execs_uv_in_server_dir(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli.shutil, "which", lambda _: "/usr/bin/uv")
+    monkeypatch.setattr(cli.os, "execv", lambda path, argv: calls.append((path, argv)))
+    cli.main(["run", "jira_assistant"])
+    path, argv = calls[0]
+    assert path == "/usr/bin/uv"
+    assert argv[:4] == ["/usr/bin/uv", "run", "--quiet", "--directory"]
+    assert argv[4].endswith("jira_assistant") and argv[5] == "server.py"
+
+
+def test_run_without_uv_reports_error(monkeypatch, capsys):
+    monkeypatch.setattr(cli.shutil, "which", lambda _: None)
+    assert cli.main(["run", "jira_assistant"]) == 127
+    assert "uv" in capsys.readouterr().err
+
+
+def test_bundled_kit_is_copied_out_of_the_package(tmp_path, monkeypatch):
+    kit = tmp_path / "site" / "_kit"
+    (kit / "servers" / "demo").mkdir(parents=True)
+    (kit / "servers" / "demo" / "pyproject.toml").write_text("")
+    (kit / "llm_core").mkdir()
+    monkeypatch.setenv("QUILLMCP_HOME", str(tmp_path / "home"))
+    out = cli._workdir(kit / "servers" / "demo")
+    assert out.parent.parent.parent == tmp_path / "home"
+    assert (out / "pyproject.toml").is_file()
+    assert (out.parent.parent / "llm_core").is_dir()
+
+
+def test_source_checkout_runs_in_place(tmp_path):
+    d = tmp_path / "repo" / "servers" / "demo"
+    d.mkdir(parents=True)
+    assert cli._workdir(d) == d

@@ -2,7 +2,7 @@
 
 # QuillMCP
 
-**A shared, tenant-agnostic library of MCP servers for engineering copilots.**
+**MCP servers for people with more than one GitHub account, Jira site or environment.**
 
 [![PyPI](https://img.shields.io/pypi/v/quillmcp-ai.svg?logo=pypi&logoColor=white)](https://pypi.org/project/quillmcp-ai/)
 [![Python](https://img.shields.io/pypi/pyversions/quillmcp-ai.svg?logo=python&logoColor=white)](https://pypi.org/project/quillmcp-ai/)
@@ -15,11 +15,17 @@
 
 </div>
 
+<!-- mcp-name: io.github.CloudsDocker/quillmcp -->
+
 ---
 
 ## Overview
 
-**QuillMCP** is a batteries-included collection of [Model Context Protocol](https://modelcontextprotocol.io/) servers that give LLM agents first-class access to the tools engineering teams actually use every day — **Jira**, **GitHub**, **Calendar**, **Airflow**, **Snowflake**, and **Salesforce**.
+**QuillMCP** is a collection of [Model Context Protocol](https://modelcontextprotocol.io/) servers that give LLM agents access to the tools engineers use every day: **GitHub**, **Jira**, **Calendar**, **Airflow**, **Snowflake** and **Salesforce**.
+
+```bash
+uvx quillmcp-ai run github_assistant    # or: jira_assistant, calendar_assistant, airflow-snowflake
+```
 
 No server is hardwired to a specific tenant, org, or project. Every server discovers its targets through environment variables and optional JSON config, so the same binary serves any workspace.
 
@@ -38,11 +44,11 @@ No server is hardwired to a specific tenant, org, or project. Every server disco
 
 | Server | Purpose | Key Tools |
 | :--- | :--- | :--- |
+| 🐙 [`github_assistant`](servers/github_assistant) | Multi-account GitHub PR & Actions monitoring. Each repo owner is mapped to the right `gh` login, nothing machine-wide is switched. | `search_prs`, `pr_view`, `pr_status`, `list_runs`, `pipeline_*`, `pr_hook_*` |
+| 🎫 [`jira_assistant`](servers/jira_assistant) | Multi-tenant Jira search & inspection. Issue keys and URLs are routed to the right site. | `jira_get_issue`, `jira_list_assigned`, `jira_search`, `jira_list_profiles` |
 | 📅 [`calendar_assistant`](servers/calendar_assistant) | ICS calendar & daily agenda | `get_calendar_events`, `get_today_agenda`, `get_next_day_agenda`, `list_calendars` |
-| 🎫 [`jira_assistant`](servers/jira_assistant) | Multi-tenant Jira search & inspection | `jira_get_issue`, `jira_list_assigned`, `jira_search`, `jira_list_profiles` |
-| 🐙 [`github_assistant`](servers/github_assistant) | Multi-account GitHub PR & Actions monitoring | `search_prs`, `pr_view`, `pr_status`, `list_runs`, `pipeline_*`, `pr_hook_*` |
-| 🛠️ [`data_ops`](servers/data_ops) | Airflow, Snowflake & Salesforce ops | `dag_runs`, `dag_task_instances`, `snowflake_query`, `snowflake_describe`, `sf_soql`, `sf_bulk_logs` |
-| ❄️ [`airflow-snowflake`](servers/airflow-snowflake) | Lean Snowflake query server | `snowflake_query`, `snowflake_describe` |
+| ❄️ [`airflow-snowflake`](servers/airflow-snowflake) | Lean read-only Snowflake query server | `snowflake_query`, `snowflake_describe` |
+| 🛠️ [`data_ops`](servers/data_ops) | Airflow on Kubernetes, Snowflake & Salesforce ops (advanced, needs `kubectl`) | `dag_runs`, `dag_task_instances`, `snowflake_query`, `sf_soql`, `sf_bulk_logs` |
 
 ## Architecture
 
@@ -68,18 +74,25 @@ Each server is an isolated `uv` project under `servers/<name>/`, with shared cod
 
 ### Install
 
+Needs [`uv`](https://docs.astral.sh/uv/). Nothing else to install.
+
 ```bash
-pip install quillmcp-ai           # from PyPI
-# or, for local development:
-git clone https://github.com/CloudsDocker/quillmcp && cd quillmcp
-uv sync
+uvx quillmcp-ai list                       # show bundled servers
+uvx quillmcp-ai run jira_assistant         # run one over stdio
 ```
 
-### Run a server
+Or install it:
 
 ```bash
-cd servers/calendar_assistant
-uv run mcp_server.py
+pip install quillmcp-ai
+quillmcp run github_assistant
+```
+
+For development:
+
+```bash
+git clone https://github.com/CloudsDocker/quillmcp && cd quillmcp
+uv sync
 ```
 
 ### Discover servers programmatically
@@ -102,8 +115,8 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 {
   "mcpServers": {
     "jira": {
-      "command": "uv",
-      "args": ["run", "--directory", "/path/to/quillmcp/servers/jira_assistant", "mcp_server.py"],
+      "command": "uvx",
+      "args": ["quillmcp-ai", "run", "jira_assistant"],
       "env": {
         "ACME_JIRA_URL": "https://acme.atlassian.net",
         "ACME_JIRA_USERNAME": "you@example.com",
