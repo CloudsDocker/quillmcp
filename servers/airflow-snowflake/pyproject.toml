@@ -1,0 +1,11 @@
+[project]
+name = "airflow-snowflake-mcp"
+version = "0.1.0"
+description = "Query Snowflake through the Airflow scheduler pod (no laptop VPN)."
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.0",
+]
+
+[tool.uv]
+package = false

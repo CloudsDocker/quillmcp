@@ -1,0 +1,59 @@
+[project]
+name = "quillmcp-ai"
+version = "0.2.0"
+description = "Shared, composable MCP server library for engineering copilots (GitHub, Jira, Calendar, Airflow/Snowflake/Salesforce Ops)."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "CloudsDocker" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "jira",
+    "airflow",
+    "snowflake",
+    "salesforce",
+    "github",
+    "calendar",
+    "copilot",
+    "llm",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/CloudsDocker/quillmcp"
+Repository = "https://github.com/CloudsDocker/quillmcp"
+Issues = "https://github.com/CloudsDocker/quillmcp/issues"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.7"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["quillmcp"]
+
+# Ship the bundled MCP servers (and the shared libs their uv projects path-depend
+# on) inside the wheel at quillmcp/_kit/, so `pip install quillmcp` is enough.
+# Virtualenvs / caches are git-ignored and therefore never reach the sdist.
+[tool.hatch.build.targets.wheel.force-include]
+"servers" = "quillmcp/_kit/servers"
+"llm_core" = "quillmcp/_kit/llm_core"
+"tg_markdown" = "quillmcp/_kit/tg_markdown"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

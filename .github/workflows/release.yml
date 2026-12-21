@@ -1,0 +1,58 @@
+name: Release
+
+# Cut a release by pushing a tag:  git tag v0.1.1 && git push origin v0.1.1
+#
+# PyPI uses trusted publishing, so no API token lives in this repo. Configure the
+# publisher once at https://pypi.org/manage/account/publishing/ with:
+#   project: quillmcp-ai   owner: CloudsDocker   repo: quillmcp
+#   workflow: release.yml   environment: pypi
+# Until that is done the `pypi` job fails and the rest of the release still succeeds.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv build
+      - run: uvx twine check dist/*
+      - name: The built wheel bundles every MCP server
+        run: |
+          uv venv --python 3.12 /tmp/verify
+          uv pip install --python /tmp/verify/bin/python dist/quillmcp_ai-*.whl
+          /tmp/verify/bin/python - <<'PY'
+          from quillmcp import list_servers, server_dir
+          servers = list_servers()
+          print("bundled servers:", servers)
+          for name in ("jira_assistant", "data_ops", "github_assistant"):
+              assert name in servers, name
+              assert (server_dir(name) / "pyproject.toml").is_file()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    name: publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/quillmcp-ai/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

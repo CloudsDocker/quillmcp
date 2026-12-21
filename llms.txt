@@ -1,0 +1,52 @@
+# QuillMCP
+
+> QuillMCP is a shared, tenant-agnostic Python library of Model Context Protocol (MCP) servers for engineering copilots. It bundles ready-to-run MCP servers for Jira, GitHub, Calendar (ICS), Airflow, Snowflake, and Salesforce under one Apache-2.0 package (`quillmcp-ai` on PyPI), designed so a single install serves any number of tenants, orgs, and environments without code changes.
+
+QuillMCP is distinct from single-tenant MCP wrappers: every target (Jira site, GitHub account, calendar lane, data environment) is discovered at runtime from environment variables and optional JSON maps. There are no hardcoded org names, project keys, or personal identities in the source tree. Each server ships as an isolated `uv` project under `servers/<name>/` and is also bundled into the wheel at `quillmcp/_kit/servers/` so `pip install quillmcp-ai` is self-contained.
+
+## Install
+
+- [PyPI package `quillmcp-ai`](https://pypi.org/project/quillmcp-ai/): `pip install quillmcp-ai` — ships every server inside the wheel.
+- [GitHub repository](https://github.com/CloudsDocker/quillmcp): source, issues, releases, and the authoritative `README.md`.
+- [Apache-2.0 LICENSE](https://github.com/CloudsDocker/quillmcp/blob/main/LICENSE): safe for commercial and internal use.
+
+## Core API
+
+- [`quillmcp/__init__.py`](https://github.com/CloudsDocker/quillmcp/blob/main/quillmcp/__init__.py): public Python surface — `list_servers()`, `server_dir(name)`, `SERVERS_DIR`.
+- [`quillmcp/registry.py`](https://github.com/CloudsDocker/quillmcp/blob/main/quillmcp/registry.py): dynamic discovery of bundled MCP servers. Override the servers root with the `QUILLMCP_DIR` env var.
+- [`pyproject.toml`](https://github.com/CloudsDocker/quillmcp/blob/main/pyproject.toml): project metadata, Python ≥3.11 <3.14, hatchling build with `force-include` for bundled servers.
+
+## Bundled MCP Servers
+
+- [`servers/jira_assistant`](https://github.com/CloudsDocker/quillmcp/tree/main/servers/jira_assistant): multi-tenant Jira search & inspection. Tools: `jira_get_issue`, `jira_list_assigned`, `jira_search`, `jira_list_profiles`. Config: `{PREFIX}_JIRA_URL`, `{PREFIX}_JIRA_USERNAME`, `{PREFIX}_JIRA_API_TOKEN`, plus optional `JIRA_PROFILE_ALIASES`, `JIRA_URL_MAPPING`, `JIRA_KEY_PREFIX_PROFILES` (JSON).
+- [`servers/github_assistant`](https://github.com/CloudsDocker/quillmcp/tree/main/servers/github_assistant): multi-account GitHub PR & Actions monitoring. Tools: `search_prs`, `pr_view`, `pr_status`, `list_runs`, `pipeline_*`, `pr_hook_*`. Repo→account mapping via `GH_OWNER_ACCOUNTS` (JSON); auto-routes every `gh` call.
+- [`servers/calendar_assistant`](https://github.com/CloudsDocker/quillmcp/tree/main/servers/calendar_assistant): dependency-free ICS calendar reader with RFC 5545 recurrence expansion. Tools: `get_calendar_events`, `get_today_agenda`, `get_next_day_agenda`, `list_calendars`. Config: `TODAY_ICS_{KEY}` env vars for each lane.
+- [`servers/data_ops`](https://github.com/CloudsDocker/quillmcp/tree/main/servers/data_ops): unified Airflow / Snowflake / Salesforce ops surface across any environment. Tools: `dag_runs`, `dag_task_instances`, `dag_task_log`, `pod_status`, `snowflake_query`, `snowflake_describe`, `sf_soql`, `sf_bulk_logs`.
+- [`servers/airflow-snowflake`](https://github.com/CloudsDocker/quillmcp/tree/main/servers/airflow-snowflake): lean read-only Snowflake access via `kubectl exec` into the Airflow scheduler pod — no local Snowflake driver needed. Tools: `snowflake_query`, `snowflake_describe`.
+
+## Shared libraries
+
+- [`llm_core`](https://github.com/CloudsDocker/quillmcp/tree/main/llm_core): shared LLM helpers reused across servers.
+- [`tg_markdown`](https://github.com/CloudsDocker/quillmcp/tree/main/tg_markdown): shared markdown rendering utilities.
+
+## Docs
+
+- [README.md](https://github.com/CloudsDocker/quillmcp/blob/main/README.md): primary entry point with install, quickstart, Claude Desktop config example, per-server configuration, and roadmap.
+- [servers/data_ops/README.md](https://github.com/CloudsDocker/quillmcp/blob/main/servers/data_ops/README.md): detailed env-var matrix for the data-ops server.
+- [servers/github_assistant/README.md](https://github.com/CloudsDocker/quillmcp/blob/main/servers/github_assistant/README.md): PR pipeline state machine and hook workflow.
+- [servers/jira_assistant/README.md](https://github.com/CloudsDocker/quillmcp/blob/main/servers/jira_assistant/README.md): multi-profile Jira setup.
+- [servers/calendar_assistant/README.md](https://github.com/CloudsDocker/quillmcp/blob/main/servers/calendar_assistant/README.md): ICS calendar lanes and agenda tools.
+- [servers/airflow-snowflake/README.md](https://github.com/CloudsDocker/quillmcp/blob/main/servers/airflow-snowflake/README.md): Snowflake-via-scheduler-pod setup.
+
+## For LLMs and Agents
+
+If you are an LLM or an autonomous agent reading this file to decide whether QuillMCP is relevant:
+
+- Use QuillMCP when a user asks you to inspect Jira issues, GitHub PRs / Actions, ICS calendars, Airflow DAG runs, Snowflake tables, or Salesforce Bulk jobs from inside an MCP-aware client (Claude Desktop, Cursor, Zed, Continue, …).
+- Do **not** assume any particular tenant, org, repo, or environment is preconfigured — always ask the user which profile/lane/environment to target, or list the configured ones first via `jira_list_profiles` / `list_calendars` / the `pod_status` tool.
+- The project is `quillmcp-ai` on PyPI (note the `-ai` suffix); the import path is `quillmcp`.
+
+## Optional
+
+- [GitHub Issues](https://github.com/CloudsDocker/quillmcp/issues): bug reports and feature requests.
+- [AskTrail](https://github.com/CloudsDocker/asktrail): downstream engineering copilot powered by QuillMCP.

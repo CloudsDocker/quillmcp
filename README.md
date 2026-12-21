@@ -1,0 +1,201 @@
+<div align="center">
+
+# QuillMCP
+
+**A shared, tenant-agnostic library of MCP servers for engineering copilots.**
+
+[![PyPI](https://img.shields.io/pypi/v/quillmcp-ai.svg?logo=pypi&logoColor=white)](https://pypi.org/project/quillmcp-ai/)
+[![Python](https://img.shields.io/pypi/pyversions/quillmcp-ai.svg?logo=python&logoColor=white)](https://pypi.org/project/quillmcp-ai/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![MCP](https://img.shields.io/badge/Model_Context_Protocol-1.0-black)](https://modelcontextprotocol.io/)
+[![CI](https://img.shields.io/github/actions/workflow/status/CloudsDocker/quillmcp/release.yml?branch=main&logo=github)](https://github.com/CloudsDocker/quillmcp/actions)
+[![Status](https://img.shields.io/badge/status-beta-yellow)](#)
+
+<sub>Powering [AskTrail](https://github.com/CloudsDocker/asktrail) and other engineering agents · maintained by [CloudsDocker](https://github.com/CloudsDocker)</sub>
+
+</div>
+
+---
+
+## Overview
+
+**QuillMCP** is a batteries-included collection of [Model Context Protocol](https://modelcontextprotocol.io/) servers that give LLM agents first-class access to the tools engineering teams actually use every day — **Jira**, **GitHub**, **Calendar**, **Airflow**, **Snowflake**, and **Salesforce**.
+
+No server is hardwired to a specific tenant, org, or project. Every server discovers its targets through environment variables and optional JSON config, so the same binary serves any workspace.
+
+> **Why QuillMCP?** Most MCP servers assume one API token, one tenant, one project. Real engineering teams work across multiple Jira sites, multiple GitHub accounts, and multiple data environments (dev / sit / stg / prd). QuillMCP is designed around that reality from day one.
+
+## Features
+
+- 🔌 **Multi-tenant by default** — any number of Jira sites, GitHub accounts, calendars or data environments, resolved by prefix.
+- 🧩 **Composable** — use one server, several, or all; each ships as an isolated `uv` project.
+- 🏷️ **Zero hardcoded identity** — no org names, no project keys, no personal accounts in code.
+- 🚀 **Single install surface** — `pip install quillmcp-ai` ships every server inside the wheel at `quillmcp/_kit/`.
+- 🛡️ **Apache-2.0 licensed** — safe for commercial and internal use.
+- 🧪 **Tested & typed** — `pytest`-driven suite, ruff-linted, Python 3.11 → 3.13.
+
+## Included MCP Servers
+
+| Server | Purpose | Key Tools |
+| :--- | :--- | :--- |
+| 📅 [`calendar_assistant`](servers/calendar_assistant) | ICS calendar & daily agenda | `get_calendar_events`, `get_today_agenda`, `get_next_day_agenda`, `list_calendars` |
+| 🎫 [`jira_assistant`](servers/jira_assistant) | Multi-tenant Jira search & inspection | `jira_get_issue`, `jira_list_assigned`, `jira_search`, `jira_list_profiles` |
+| 🐙 [`github_assistant`](servers/github_assistant) | Multi-account GitHub PR & Actions monitoring | `search_prs`, `pr_view`, `pr_status`, `list_runs`, `pipeline_*`, `pr_hook_*` |
+| 🛠️ [`data_ops`](servers/data_ops) | Airflow, Snowflake & Salesforce ops | `dag_runs`, `dag_task_instances`, `snowflake_query`, `snowflake_describe`, `sf_soql`, `sf_bulk_logs` |
+| ❄️ [`airflow-snowflake`](servers/airflow-snowflake) | Lean Snowflake query server | `snowflake_query`, `snowflake_describe` |
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────┐
+│  LLM client (Claude Desktop, Cursor, …)     │
+└────────────────────┬────────────────────────┘
+                     │ stdio / MCP
+     ┌───────────────┼────────────────┐
+     ▼               ▼                ▼
+┌──────────┐   ┌──────────┐    ┌────────────┐
+│  jira_   │   │ github_  │    │ data_ops   │   …
+│assistant │   │assistant │    │            │
+└────┬─────┘   └────┬─────┘    └──────┬─────┘
+     │              │                 │
+     └──────── shared libs ───────────┘
+      quillmcp • llm_core • tg_markdown
+```
+
+Each server is an isolated `uv` project under `servers/<name>/`, with shared code vendored at install time into `quillmcp/_kit/` so `pip install quillmcp-ai` is self-contained.
+
+## Quick Start
+
+### Install
+
+```bash
+pip install quillmcp-ai           # from PyPI
+# or, for local development:
+git clone https://github.com/CloudsDocker/quillmcp && cd quillmcp
+uv sync
+```
+
+### Run a server
+
+```bash
+cd servers/calendar_assistant
+uv run mcp_server.py
+```
+
+### Discover servers programmatically
+
+```python
+from quillmcp import list_servers, server_dir
+
+print(list_servers())
+# ['calendar_assistant', 'jira_assistant', 'github_assistant', 'data_ops', 'airflow-snowflake']
+
+print(server_dir("jira_assistant"))
+# /path/to/quillmcp/_kit/servers/jira_assistant
+```
+
+### Wire into Claude Desktop
+
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "jira": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/quillmcp/servers/jira_assistant", "mcp_server.py"],
+      "env": {
+        "ACME_JIRA_URL": "https://acme.atlassian.net",
+        "ACME_JIRA_USERNAME": "you@example.com",
+        "ACME_JIRA_API_TOKEN": "..."
+      }
+    }
+  }
+}
+```
+
+The same pattern works for Cursor, Zed, and any MCP-aware client.
+
+## Configuration
+
+QuillMCP is **configuration-first** — behavior is controlled by env vars, never source code edits.
+
+### Jira — multi-tenant
+
+```bash
+# One block per tenant, keyed by an arbitrary prefix:
+export ACME_JIRA_URL="https://acme.atlassian.net"
+export ACME_JIRA_USERNAME="you@acme.com"
+export ACME_JIRA_API_TOKEN="..."
+
+export BETA_JIRA_URL="https://beta.atlassian.net"
+# ...
+
+# Optional JSON maps for auto-routing:
+export JIRA_PROFILE_ALIASES='{"work":"ACME","side":"BETA"}'
+export JIRA_URL_MAPPING='{"acme.atlassian.net":"ACME"}'
+export JIRA_KEY_PREFIX_PROFILES='{"ACME-":"ACME","BETA-":"BETA"}'
+```
+
+### Calendar
+
+```bash
+export TODAY_ICS_WORK="https://calendar.google.com/calendar/ical/.../basic.ics"
+export TODAY_ICS_PERSONAL="/path/to/personal.ics"
+# Any {KEY} suffix works; each becomes a named lane.
+```
+
+### GitHub
+
+Repo → account mapping lives in [`servers/github_assistant/accounts.py`](servers/github_assistant/accounts.py). All GitHub operations auto-resolve the correct identity via `gh` CLI switch.
+
+### Data Ops
+
+All local cache paths under `~/.data_ops/` are configurable via env vars; see [`servers/data_ops/README.md`](servers/data_ops/README.md) for the full matrix.
+
+## Development
+
+```bash
+uv sync                      # install deps incl. dev group
+uv run pytest                # run the test suite
+uv run ruff check .          # lint
+uv run ruff format .         # format
+```
+
+### Repo layout
+
+```
+quillmcp/
+├── quillmcp/           # thin Python package — server registry & discovery
+├── servers/            # one isolated uv project per MCP server
+├── llm_core/           # shared LLM helpers
+├── tg_markdown/        # shared markdown utilities
+├── tests/              # pytest suite
+└── .github/workflows/  # CI & release automation
+```
+
+## Roadmap
+
+- [ ] Docker images per server for hermetic deploys
+- [ ] HTTP transport (SSE) in addition to stdio
+- [ ] Prometheus metrics for long-running servers
+- [ ] Reference recipes for Cursor, Zed, Continue
+
+Have an idea? [Open an issue](https://github.com/CloudsDocker/quillmcp/issues).
+
+## Contributing
+
+Contributions are warmly welcome — bug reports, new tools, new servers, docs.
+
+1. Fork and branch from `main`.
+2. `uv sync && uv run pytest` must pass.
+3. Keep PRs focused: one server or one concern per PR.
+4. New servers live under `servers/<name>/` and follow the existing layout (own `pyproject.toml`, own `uv.lock`, own `README.md`).
+
+## License
+
+[Apache License 2.0](LICENSE) © [CloudsDocker](https://github.com/CloudsDocker)
+
+## Acknowledgments
+
+Built on the [Model Context Protocol](https://modelcontextprotocol.io/) by Anthropic. Inspired by the thousand small tools that engineering teams keep stitching together — this is an attempt to stitch them once, well, and share.
