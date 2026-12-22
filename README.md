@@ -10,12 +10,15 @@
 [![MCP](https://img.shields.io/badge/Model_Context_Protocol-1.0-black)](https://modelcontextprotocol.io/)
 [![CI](https://img.shields.io/github/actions/workflow/status/CloudsDocker/quillmcp/release.yml?branch=main&logo=github)](https://github.com/CloudsDocker/quillmcp/actions)
 [![Status](https://img.shields.io/badge/status-beta-yellow)](#)
+[![CloudsDocker/quillmcp MCP server](https://glama.ai/mcp/servers/CloudsDocker/quillmcp/badges/score.svg)](https://glama.ai/mcp/servers/CloudsDocker/quillmcp)
 
 <sub>Powering [AskTrail](https://github.com/CloudsDocker/asktrail) and other engineering agents · maintained by [CloudsDocker](https://github.com/CloudsDocker)</sub>
 
 </div>
 
 <!-- mcp-name: io.github.CloudsDocker/quillmcp -->
+
+<p align="center"><img src="docs/demo/demo.gif" alt="uvx quillmcp-ai setup" width="720"></p>
 
 ---
 
