@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stand-in for `gh`, so the recording never shows anyone's real GitHub accounts.
+if [ "$1 $2" = "auth status" ]; then
+  echo '{"hosts":{"github.com":[{"state":"success","active":true,"host":"github.com","login":"octocat"}]}}'
+else
+  echo "demo stub: gh $*" >&2
+  exit 1
+fi
