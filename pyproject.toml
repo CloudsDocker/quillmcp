@@ -1,6 +1,6 @@
 [project]
 name = "quillmcp-ai"
-version = "0.3.0"
+version = "0.4.0"
 description = "Shared, composable MCP server library for engineering copilots (GitHub, Jira, Calendar, Airflow/Snowflake/Salesforce Ops)."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

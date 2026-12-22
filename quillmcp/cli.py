@@ -10,6 +10,7 @@ import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from quillmcp import onboard
 from quillmcp.registry import list_servers, server_dir
 
 _ENTRY_CANDIDATES = ("mcp_server.py", "server.py")
@@ -24,7 +25,7 @@ def entry_point(name: str) -> str:
     raise FileNotFoundError(f"No entry script ({', '.join(_ENTRY_CANDIDATES)}) in {Path(directory)}")
 
 
-def _workdir(directory: Path) -> Path:
+def _workdir(directory: Path, create: bool = True) -> Path:
     """Where to run ``directory`` from.
 
     A server shipped inside the installed wheel lives under ``_kit/``, which for
@@ -41,7 +42,7 @@ def _workdir(directory: Path) -> Path:
         ver = "dev"
     home = Path(os.environ.get("QUILLMCP_HOME") or Path.home() / ".quillmcp")
     target = home / f"kit-{ver}"
-    if not target.is_dir():
+    if create and not target.is_dir():
         shutil.copytree(kit, target, ignore=shutil.ignore_patterns(".venv", "__pycache__"))
     return target / "servers" / directory.name
 
@@ -76,12 +77,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"quillmcp {ver}")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="list bundled MCP servers")
+    setup = sub.add_parser("setup", help="guided first-run setup (finds what it can, asks for the rest)")
+    setup.add_argument("--yes", "-y", action="store_true", help="accept every default, ask nothing")
+    setup.add_argument("--client", choices=onboard.CLIENTS, help="MCP client to configure")
+    setup.add_argument("--config-file", type=Path, help="write to this client config file instead of the default")
+    sub.add_parser("doctor", help="check that uv, gh and your config are ready")
+    warm = sub.add_parser("warmup", help="download dependencies now so the first launch is fast")
+    warm.add_argument("servers", nargs="*", metavar="server", help="default: github_assistant, jira_assistant, calendar_assistant")
+    conf = sub.add_parser("config", help="print a ready-to-paste client config for a server")
+    conf.add_argument("server", metavar="server", help="one of: " + ", ".join(list_servers()))
+    conf.add_argument("--client", choices=onboard.CLIENTS, default="claude-desktop")
+    conf.add_argument("--name", help="name shown in the client (default: derived from the server)")
     run = sub.add_parser("run", help="run a server over stdio")
     run.add_argument("server", metavar="server", help="one of: " + ", ".join(list_servers()))
     args = parser.parse_args(argv)
 
     if args.command == "list":
         print("\n".join(list_servers()))
+        return 0
+    if args.command == "doctor":
+        return onboard.doctor()
+    if args.command == "warmup":
+        return onboard.warmup(args.servers or [s for s in onboard.WIZARD_SERVERS if s in list_servers()])
+    if args.command == "setup":
+        return onboard.setup(assume_yes=args.yes, client=args.client, config_file=args.config_file)
+    if args.command == "config":
+        if args.server not in list_servers():
+            print(f"quillmcp: Unknown QuillMCP server {args.server!r}. Available: {', '.join(list_servers())}{_suggest(args.server)}", file=sys.stderr)
+            return 2
+        print(onboard.client_snippet(args.server, args.client, args.name))
         return 0
     return _run(args.server)
 

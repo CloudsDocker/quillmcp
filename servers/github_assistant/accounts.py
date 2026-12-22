@@ -22,6 +22,7 @@ Example:
     export GH_OWNER_NORMALIZE='{"example": "example-org", "acme": "acme-corp"}'
 """
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -94,12 +95,46 @@ def normalize_repo_name(repo: str) -> str:
     return repo
 
 
+_discovered: list[str] | None = None
+
+
+def discovered_logins() -> list[str]:
+    """github.com logins that `gh` is already logged in as (cached; empty if gh is missing)."""
+    global _discovered
+    if _discovered is None:
+        try:
+            result = _run(["gh", "auth", "status", "--json", "hosts"], _ambient_env())
+            hosts = json.loads(result.stdout or "{}").get("hosts", {})
+            _discovered = [a["login"] for a in hosts.get("github.com", []) if a.get("state") == "success"]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            _discovered = []
+    return _discovered
+
+
+def _discover_for_owner(owner: str) -> str | None:
+    """Zero-config fallback. Only when unambiguous: one login, or a login that is the owner."""
+    logins = discovered_logins()
+    if len(logins) == 1:
+        return logins[0]
+    return next((login for login in logins if login.lower() == owner.lower()), None)
+
+
+def _no_mapping_message(owner: str) -> str:
+    logins = discovered_logins()
+    if not logins:
+        return f"no account mapping for {owner}, and gh is not logged in. Run: gh auth login"
+    return (
+        f"no account mapping for {owner}. gh is logged in as: {', '.join(logins)}. "
+        f"Pick one with: export GH_OWNER_ACCOUNTS='{json.dumps({owner.lower(): logins[0]})}'"
+    )
+
+
 def account_for_repo(repo: str) -> str:
     repo_norm = normalize_repo_name(repo)
     owner = repo_norm.split("/", 1)[0]
-    account = OWNER_ACCOUNTS.get(owner.lower()) or ACCOUNT_ALIASES.get(owner.lower())
+    account = OWNER_ACCOUNTS.get(owner.lower()) or ACCOUNT_ALIASES.get(owner.lower()) or _discover_for_owner(owner)
     if account is None:
-        raise AccountError(f"no account mapping for {owner}")
+        raise AccountError(_no_mapping_message(owner))
     return account
 
 
@@ -107,9 +142,12 @@ def resolve_account(name: str) -> str:
     """An alias or a login -> a work account login."""
     key = name.strip().lower()
     account = ACCOUNT_ALIASES.get(key, key)
-    if account not in WORK_ACCOUNTS:
-        raise AccountError(f"unknown account {name!r}; use one of {', '.join(WORK_ACCOUNTS)}")
-    return account
+    if account in WORK_ACCOUNTS:
+        return account
+    known = {login.lower(): login for login in discovered_logins()}
+    if account in known:
+        return known[account]
+    raise AccountError(f"unknown account {name!r}; use one of {', '.join(WORK_ACCOUNTS or tuple(known.values()))}")
 
 
 def _isolated_login(account: str) -> Path | None:
@@ -118,8 +156,12 @@ def _isolated_login(account: str) -> Path | None:
     return path if (path / "hosts.yml").exists() else None
 
 
+def _is_known(account: str) -> bool:
+    return account in WORK_ACCOUNTS or account in discovered_logins()
+
+
 def config_dir(account: str) -> Path:
-    if account not in WORK_ACCOUNTS:
+    if not _is_known(account):
         raise AccountError(f"{account} is not a pipeline account")
     path = _isolated_login(account)
     if path is None:
@@ -149,7 +191,7 @@ def gh_as(account: str, *args: str) -> str:
     """Run gh as `account`: its isolated config dir if present, else its default-login token. Never a global switch."""
     env = _ambient_env()
     token = None
-    if account in WORK_ACCOUNTS and _isolated_login(account) is None:
+    if _is_known(account) and _isolated_login(account) is None:
         token = _default_login_token(account)
     if token:
         env["GH_TOKEN"] = token

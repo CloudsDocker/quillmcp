@@ -76,6 +76,24 @@ Each server is an isolated `uv` project under `servers/<name>/`, with shared cod
 
 Needs [`uv`](https://docs.astral.sh/uv/). Nothing else to install.
 
+### Guided setup (recommended)
+
+```bash
+uvx quillmcp-ai setup
+```
+
+It looks for your `gh` logins and any Jira or calendar settings in your shell, asks only for what it cannot find, downloads the dependencies once, and adds the servers to Claude Desktop or Cursor (it asks first and keeps a backup). Pass `--yes` to accept every default.
+
+| Command | What it does |
+| :--- | :--- |
+| `quillmcp setup` | guided first-run setup |
+| `quillmcp doctor` | checks `uv`, `gh` and your Jira/calendar settings, with a fix for each problem |
+| `quillmcp warmup [server]` | downloads dependencies now, so the first launch from your client is quick |
+| `quillmcp config <server> --client claude-code\|claude-desktop\|cursor\|vscode` | prints a ready-to-paste config |
+| `quillmcp list` / `run <server>` | list and run servers |
+
+### By hand
+
 ```bash
 uvx quillmcp-ai list                       # show bundled servers
 uvx quillmcp-ai run jira_assistant         # run one over stdio
@@ -160,7 +178,13 @@ export TODAY_ICS_PERSONAL="/path/to/personal.ics"
 
 ### GitHub
 
-Repo → account mapping lives in [`servers/github_assistant/accounts.py`](servers/github_assistant/accounts.py). All GitHub operations auto-resolve the correct identity via `gh` CLI switch.
+Needs the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`). No other setup in the usual cases:
+
+- one `gh` login: it is used for every repo;
+- several logins: the one named like the repo owner is used;
+- anything else is refused, and the error tells you what to set.
+
+To map owners to logins yourself, set `GH_OWNER_ACCOUNTS`, for example `{"my-org": "alice"}` (see [`accounts.py`](servers/github_assistant/accounts.py) for the other `GH_*` options).
 
 ### Data Ops
 

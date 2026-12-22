@@ -27,6 +27,7 @@ import pr_hook
 from accounts import (
     WORK_ACCOUNTS,
     account_for_repo,
+    discovered_logins,
     gh_for_repo,
     normalize_repo_name,
     resolve_account,
@@ -192,7 +193,7 @@ def search_prs(
     A name that is not an exact login is resolved against org members once.
     draft: True = only draft PRs; rows carry authorLogin/isDraft for verification.
     created_days_ago: [0, 2] = today and 2 days ago. Repo-name predicates OR together."""
-    names = WORK_ACCOUNTS if account == "any" else (resolve_account(account),)
+    names = (WORK_ACCOUNTS or tuple(discovered_logins())) if account == "any" else (resolve_account(account),)
     results: list[dict] = []
     seen: set[tuple[str, int]] = set()
     for name in names:
