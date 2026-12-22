@@ -6,8 +6,7 @@ logs or includes raw secret URLs or file tokens in returned errors.
 
 Calendar lanes are auto-discovered from environment variables that follow the
 ``TODAY_ICS_{KEY}`` pattern. For example, setting ``TODAY_ICS_WORK`` registers
-a calendar lane named "work". An optional ``CHATDIT_TODAY_ICS_{KEY}`` env var
-provides a fallback for the same lane.
+a calendar lane named "work".
 
 No tenant-specific calendar keys are hardcoded.
 """
@@ -29,11 +28,10 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 # Prefixes that define auto-discovered calendar lanes. Any env var starting
 # with ``TODAY_ICS_`` registers a lane whose key is the suffix lowercased.
 _PRIMARY_PREFIX = "TODAY_ICS_"
-_FALLBACK_PREFIX = "CHATDIT_TODAY_ICS_"
 
 
 def _discover_calendar_lanes(env: dict[str, str] | None = None) -> dict[str, tuple[str, ...]]:
-    """Scan env vars for TODAY_ICS_* / CHATDIT_TODAY_ICS_* entries and build the lane map.
+    """Scan env vars for TODAY_ICS_* entries and build the lane map.
 
     Returns a dict mapping lane key (lowercase) -> tuple of env var names to try in priority order.
     """
@@ -48,13 +46,6 @@ def _discover_calendar_lanes(env: dict[str, str] | None = None) -> dict[str, tup
                 lanes[key].insert(0, name)
             else:
                 lanes[key] = [name]
-
-    for name in sorted(env.keys()):
-        if name.startswith(_FALLBACK_PREFIX) and len(name) > len(_FALLBACK_PREFIX):
-            key = name[len(_FALLBACK_PREFIX):].lower()
-            lanes.setdefault(key, [])
-            if name not in lanes[key]:
-                lanes[key].append(name)
 
     return {k: tuple(v) for k, v in sorted(lanes.items())}
 
