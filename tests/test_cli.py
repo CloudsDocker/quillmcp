@@ -55,3 +55,23 @@ def test_source_checkout_runs_in_place(tmp_path):
     d = tmp_path / "repo" / "servers" / "demo"
     d.mkdir(parents=True)
     assert cli._workdir(d) == d
+
+
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--version"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.startswith("quillmcp ")
+
+
+def test_run_help_lists_servers(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["run", "--help"])
+    out = capsys.readouterr().out
+    for name in list_servers():
+        assert name in out
+
+
+def test_unknown_server_suggests_closest(capsys):
+    assert cli.main(["run", "jira"]) == 2
+    assert "Did you mean 'jira_assistant'?" in capsys.readouterr().err

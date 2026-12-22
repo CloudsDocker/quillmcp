@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import os
 import shutil
 import sys
@@ -45,6 +46,12 @@ def _workdir(directory: Path) -> Path:
     return target / "servers" / directory.name
 
 
+def _suggest(name: str) -> str:
+    close = difflib.get_close_matches(name, list_servers(), n=1, cutoff=0.4)
+    close = close or [s for s in list_servers() if name and name in s][:1]
+    return f". Did you mean {close[0]!r}?" if close else ""
+
+
 def _run(name: str) -> int:
     uv = shutil.which("uv")
     if uv is None:
@@ -54,7 +61,7 @@ def _run(name: str) -> int:
         directory = _workdir(server_dir(name))
         entry = entry_point(name)
     except (KeyError, FileNotFoundError) as exc:
-        print(f"quillmcp: {exc.args[0]}", file=sys.stderr)
+        print(f"quillmcp: {exc.args[0]}{_suggest(name)}", file=sys.stderr)
         return 2
     # Replace this process so the MCP client talks to the server's stdio directly.
     os.execv(uv, [uv, "run", "--quiet", "--directory", str(directory), entry])
@@ -62,10 +69,15 @@ def _run(name: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="quillmcp", description="Run QuillMCP servers.")
+    try:
+        ver = version("quillmcp-ai")
+    except PackageNotFoundError:
+        ver = "unknown"
+    parser.add_argument("--version", action="version", version=f"quillmcp {ver}")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="list bundled MCP servers")
     run = sub.add_parser("run", help="run a server over stdio")
-    run.add_argument("server", help="server name, see `quillmcp list`")
+    run.add_argument("server", metavar="server", help="one of: " + ", ".join(list_servers()))
     args = parser.parse_args(argv)
 
     if args.command == "list":
