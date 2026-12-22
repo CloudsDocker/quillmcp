@@ -111,7 +111,6 @@ def test_http_ics_and_secret_safety(monkeypatch):
 def test_list_calendars_and_unconfigured(monkeypatch, tmp_path: Path):
     monkeypatch.setattr("ics_engine.REPO_ROOT", tmp_path)
     monkeypatch.delenv("TODAY_ICS_WORK", raising=False)
-    monkeypatch.delenv("CHATDIT_TODAY_ICS_WORK", raising=False)
     monkeypatch.delenv("TODAY_ICS_HOME", raising=False)
     monkeypatch.delenv("TODAY_ICS_PERSONAL", raising=False)
     monkeypatch.delenv("TODAY_ICS_WORK", raising=False)

@@ -48,3 +48,11 @@ def clean_db():
             " checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations CASCADE"
         )
     return TEST_DSN
+
+
+@pytest.fixture(autouse=True)
+def _no_real_gh_discovery(monkeypatch):
+    """Tests never ask the real `gh` which accounts are logged in."""
+    import accounts
+
+    monkeypatch.setattr(accounts, "_discovered", [])

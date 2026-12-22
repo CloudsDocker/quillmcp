@@ -1,7 +1,7 @@
 """Shared read-only ICS calendar MCP server (`calendar_assistant`).
 
 Exposes multi-day ICS agenda lookup across local `.ics` files and remote ICS URLs
-configured in ``TODAY_ICS_{KEY}`` / ``CHATDIT_TODAY_ICS_{KEY}`` environment vars.
+configured in ``TODAY_ICS_{KEY}`` environment vars.
 Calendar lanes are auto-discovered from env vars — no tenant-specific keys are
 hardcoded. Never reveals the secret URL.
 """

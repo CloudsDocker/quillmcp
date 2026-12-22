@@ -15,8 +15,7 @@ TODAY_ICS_PERSONAL=https://outlook.office365.com/owa/calendar/.../reachcalendar.
 ```
 
 Any `<KEY>` works; the calendar is reachable via `calendar="work"`, `calendar="personal"`,
-etc. An optional `CHATDIT_TODAY_ICS_<KEY>` fallback is also honoured for backward
-compatibility.
+etc.
 
 ## Tools
 
