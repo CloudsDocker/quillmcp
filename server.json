@@ -1,0 +1,50 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.CloudsDocker/quillmcp",
+  "title": "QuillMCP",
+  "description": "Multi-account GitHub, multi-tenant Jira, calendar and Snowflake MCP servers.",
+  "repository": {
+    "url": "https://github.com/CloudsDocker/quillmcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/CloudsDocker/quillmcp",
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "quillmcp-ai",
+      "version": "0.3.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "run"
+        },
+        {
+          "type": "positional",
+          "valueHint": "server",
+          "description": "Which bundled server to run.",
+          "choices": ["github_assistant", "jira_assistant", "calendar_assistant", "airflow-snowflake"],
+          "default": "github_assistant",
+          "isRequired": true
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "GH_OWNER_ACCOUNTS",
+          "description": "github_assistant: JSON map of repo owner to gh login, e.g. {\"my-org\": \"alice\"}",
+          "isRequired": false
+        },
+        {
+          "name": "JIRA_PROFILE_ALIASES",
+          "description": "jira_assistant: JSON map of alias to tenant prefix, e.g. {\"work\": \"ACME\"}",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

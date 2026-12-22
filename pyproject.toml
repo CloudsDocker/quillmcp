@@ -1,6 +1,6 @@
 [project]
 name = "quillmcp-ai"
-version = "0.2.0"
+version = "0.3.0"
 description = "Shared, composable MCP server library for engineering copilots (GitHub, Jira, Calendar, Airflow/Snowflake/Salesforce Ops)."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
@@ -35,6 +35,10 @@ dependencies = []
 Homepage = "https://github.com/CloudsDocker/quillmcp"
 Repository = "https://github.com/CloudsDocker/quillmcp"
 Issues = "https://github.com/CloudsDocker/quillmcp/issues"
+
+[project.scripts]
+quillmcp = "quillmcp.cli:main"
+quillmcp-ai = "quillmcp.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.7"]
