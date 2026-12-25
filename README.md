@@ -20,8 +20,6 @@
 
 <p align="center"><img src="docs/demo/demo.gif" alt="uvx quillmcp-ai setup" width="720"></p>
 
-<p align="center"><a href="https://mcprush.com/to/quillmcp?ref=badge"><img src="https://mcprush.com/badge/quillmcp/card.svg" alt="QuillMCP MCP server" width="380" height="200"></a></p>
-
 ---
 
 ## Overview
