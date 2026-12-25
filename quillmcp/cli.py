@@ -10,7 +10,7 @@ import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from quillmcp import onboard
+from quillmcp import onboard, ui
 from quillmcp.registry import list_servers, server_dir
 
 _ENTRY_CANDIDATES = ("mcp_server.py", "server.py")
@@ -53,29 +53,59 @@ def _suggest(name: str) -> str:
     return f". Did you mean {close[0]!r}?" if close else ""
 
 
+class _Parser(argparse.ArgumentParser):
+    """Top-level parser whose help is a styled command menu on a terminal."""
+
+    def print_help(self, file=None) -> None:
+        stream = file or sys.stdout
+        if not ui.fancy(stream):
+            super().print_help(file)
+            return
+        bar = ui.paint("│", "cyan", stream=stream)
+        out = [f"{ui.paint('╭─ quillmcp', 'bold', 'cyan', stream=stream)}  {ui.paint(self.description, 'dim', stream=stream)}", bar]
+        commands = next(a for a in self._actions if isinstance(a, argparse._SubParsersAction))
+        for action in commands._choices_actions:
+            out.append(f"{bar}  {ui.paint(f'{action.dest:<8}', 'bold', 'green', stream=stream)} {action.help}")
+        hint = "quillmcp <command> -h for options · quillmcp setup to get started"
+        out += [bar, f"{ui.paint('╰─', 'cyan', stream=stream)} {ui.paint(hint, 'dim', stream=stream)}"]
+        print("\n".join(out), file=stream)
+
+
+def _list() -> int:
+    names = list_servers()
+    if not ui.fancy():
+        print("\n".join(names))
+        return 0
+    ui.title("MCP servers", f"{len(names)} bundled")
+    for name in names:
+        ui.line(f"{ui.paint('●', 'green')} {name}")
+    ui.end(ui.paint("quillmcp run <server>", "dim"))
+    return 0
+
+
 def _run(name: str) -> int:
     uv = shutil.which("uv")
     if uv is None:
-        print("quillmcp: `uv` is required to run servers. Install it from https://docs.astral.sh/uv/", file=sys.stderr)
+        ui.error("`uv` is required to run servers. Install it from https://docs.astral.sh/uv/")
         return 127
     try:
         directory = _workdir(server_dir(name))
         entry = entry_point(name)
     except (KeyError, FileNotFoundError) as exc:
-        print(f"quillmcp: {exc.args[0]}{_suggest(name)}", file=sys.stderr)
+        ui.error(f"{exc.args[0]}{_suggest(name)}")
         return 2
     # Replace this process so the MCP client talks to the server's stdio directly.
     os.execv(uv, [uv, "run", "--quiet", "--directory", str(directory), entry])
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="quillmcp", description="Run QuillMCP servers.")
+    parser = _Parser(prog="quillmcp", description="Run QuillMCP servers.")
     try:
         ver = version("quillmcp-ai")
     except PackageNotFoundError:
         ver = "unknown"
     parser.add_argument("--version", action="version", version=f"quillmcp {ver}")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", parser_class=argparse.ArgumentParser)
     sub.add_parser("list", help="list bundled MCP servers")
     setup = sub.add_parser("setup", help="guided first-run setup (finds what it can, asks for the rest)")
     setup.add_argument("--yes", "-y", action="store_true", help="accept every default, ask nothing")
@@ -92,18 +122,23 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("server", metavar="server", help="one of: " + ", ".join(list_servers()))
     args = parser.parse_args(argv)
 
+    if args.command is None:
+        parser.print_help(sys.stderr)
+        return 2
     if args.command == "list":
-        print("\n".join(list_servers()))
-        return 0
+        return _list()
     if args.command == "doctor":
         return onboard.doctor()
     if args.command == "warmup":
-        return onboard.warmup(args.servers or [s for s in onboard.WIZARD_SERVERS if s in list_servers()])
+        ui.title("quillmcp warmup")
+        code = onboard.warmup(args.servers or [s for s in onboard.WIZARD_SERVERS if s in list_servers()])
+        ui.end(ui.paint("failed", "red") if code else ui.paint("ready", "green"))
+        return code
     if args.command == "setup":
         return onboard.setup(assume_yes=args.yes, client=args.client, config_file=args.config_file)
     if args.command == "config":
         if args.server not in list_servers():
-            print(f"quillmcp: Unknown QuillMCP server {args.server!r}. Available: {', '.join(list_servers())}{_suggest(args.server)}", file=sys.stderr)
+            ui.error(f"Unknown QuillMCP server {args.server!r}. Available: {', '.join(list_servers())}{_suggest(args.server)}")
             return 2
         print(onboard.client_snippet(args.server, args.client, args.name))
         return 0
