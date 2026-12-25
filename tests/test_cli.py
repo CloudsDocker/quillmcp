@@ -75,3 +75,17 @@ def test_run_help_lists_servers(capsys):
 def test_unknown_server_suggests_closest(capsys):
     assert cli.main(["run", "jira"]) == 2
     assert "Did you mean 'jira_assistant'?" in capsys.readouterr().err
+
+
+def test_no_command_prints_full_help(capsys):
+    assert cli.main([]) == 2
+    err = capsys.readouterr().err
+    assert "guided first-run setup" in err and "run a server over stdio" in err
+
+
+def test_terminal_output_is_styled(monkeypatch, capsys):
+    monkeypatch.setattr(cli.ui, "fancy", lambda stream=None: True)
+    assert cli.main(["list"]) == 0
+    assert "╭─" in capsys.readouterr().out
+    assert cli.main([]) == 2
+    assert "quillmcp setup to get started" in capsys.readouterr().err

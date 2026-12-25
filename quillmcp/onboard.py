@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
+from quillmcp import ui
 from quillmcp.registry import list_servers, server_dir
 
 CLIENTS = ("claude-desktop", "claude-code", "cursor", "vscode")
@@ -76,22 +77,22 @@ def warmup(names: list[str]) -> int:
 
     uv = shutil.which("uv")
     if uv is None:
-        print("quillmcp: `uv` is required. Install it from https://docs.astral.sh/uv/", file=sys.stderr)
+        ui.error("`uv` is required. Install it from https://docs.astral.sh/uv/")
         return 127
     status = 0
     for name in names:
         try:
             directory = _workdir(server_dir(name))
         except KeyError as exc:
-            print(f"quillmcp: {exc.args[0]}", file=sys.stderr)
+            ui.error(exc.args[0])
             return 2
-        print(f"Preparing {name} (the first time can take a minute or two) ...", flush=True)
+        ui.say(f"Preparing {ui.paint(name, 'bold')} (the first time can take a minute or two) ...")
         started = time.monotonic()
         if subprocess.run([uv, "sync", "--quiet", "--compile-bytecode", "--directory", str(directory)], check=False).returncode:
-            print(f"  failed: {name}", file=sys.stderr)
+            print(ui.paint(f"  failed: {name}", "red", stream=sys.stderr), file=sys.stderr)
             status = 1
         else:
-            print(f"  ready in {time.monotonic() - started:.0f}s")
+            ui.say(ui.paint(f"ready in {time.monotonic() - started:.0f}s", "green"), "  ")
     return status
 
 
@@ -148,12 +149,25 @@ def run_checks(env: dict[str, str] | None = None) -> list[Check]:
 
 
 def doctor() -> int:
-    marks = {"ok": "✓", "fail": "✗", "skip": "–"}
     checks = run_checks()
+    note = "Note: only this shell's environment is checked, not variables set inside your MCP client's config."
+    code = 1 if any(c.status == "fail" for c in checks) else 0
+    if not ui.fancy():
+        for c in checks:
+            print(f" {ui.MARKS[c.status][0]} {c.label}" + (f"\n     {c.hint}" if c.hint else ""))
+        print(f"\n{note}")
+        return code
+    ui.title("quillmcp doctor")
     for c in checks:
-        print(f" {marks[c.status]} {c.label}" + (f"\n     {c.hint}" if c.hint else ""))
-    print("\nNote: only this shell's environment is checked, not variables set inside your MCP client's config.")
-    return 1 if any(c.status == "fail" for c in checks) else 0
+        ui.status(c.status, c.label, c.hint)
+    counts = {kind: sum(c.status == kind for c in checks) for kind in ui.MARKS}
+    summary = " · ".join(
+        ui.paint(f"{counts[kind]} {word}", ui.MARKS[kind][1])
+        for kind, word in (("ok", "ok"), ("fail", "failed"), ("skip", "skipped"))
+    )
+    ui.end(summary)
+    print(ui.paint(note, "dim"))
+    return code
 
 
 # --------------------------------------------------------------------------- client config
@@ -224,10 +238,16 @@ def add_to_config(path: Path, name: str, spec: dict) -> str:
 
 # --------------------------------------------------------------------------- wizard
 
+def _q(prompt: str) -> str:
+    if not ui.fancy():
+        return prompt
+    return f"{ui.paint('│', 'cyan')}  {ui.paint('?', 'cyan', 'bold')} {prompt.strip()}"
+
+
 def _ask(prompt: str, default: str, assume_yes: bool) -> str:
     if assume_yes:
         return default
-    answer = input(f"{prompt} [{default}] " if default else f"{prompt} ").strip()
+    answer = input(f"{_q(prompt)} [{default}] " if default else f"{_q(prompt)} ").strip()
     return answer or default
 
 
@@ -235,29 +255,31 @@ def _yes(prompt: str, default: bool, assume_yes: bool) -> bool:
     if assume_yes:
         return default
     suffix = "[Y/n]" if default else "[y/N]"
-    answer = input(f"{prompt} {suffix} ").strip().lower()
+    answer = input(f"{_q(prompt)} {suffix} ").strip().lower()
     return default if not answer else answer.startswith("y")
 
 
 def setup(assume_yes: bool = False, client: str | None = None, config_file: Path | None = None, env: dict[str, str] | None = None) -> int:
     env = dict(os.environ) if env is None else env
     if shutil.which("uv") is None:
-        print("quillmcp: `uv` is required. Install it from https://docs.astral.sh/uv/", file=sys.stderr)
+        ui.error("`uv` is required. Install it from https://docs.astral.sh/uv/")
         return 127
 
     logins = gh_logins()
     profiles = jira_profiles(env)
     calendars = ics_calendars(env)
-    print("Looking around ...")
-    print(f"  GitHub: {'logged in as ' + ', '.join(logins) if logins else 'no gh login found'}")
-    print(f"  Jira:   {'profiles ' + ', '.join(profiles) if profiles else 'none in this shell'}")
-    print(f"  Calendar: {', '.join(calendars) if calendars else 'none in this shell'}\n")
+    ui.title("quillmcp setup", "guided first-run setup")
+    ui.say(ui.paint("Looking around ...", "bold"))
+    ui.say(f"GitHub: {'logged in as ' + ', '.join(logins) if logins else 'no gh login found'}", "  ")
+    ui.say(f"Jira:   {'profiles ' + ', '.join(profiles) if profiles else 'none in this shell'}", "  ")
+    ui.say(f"Calendar: {', '.join(calendars) if calendars else 'none in this shell'}", "  ")
+    ui.say()
 
     plan: dict[str, dict[str, str]] = {}  # server -> env for the client config
     if logins and _yes("Set up github_assistant?", True, assume_yes):
         plan["github_assistant"] = {}
     elif not logins:
-        print("  (skipping GitHub: run `gh auth login` first, then run setup again)")
+        ui.say("(skipping GitHub: run `gh auth login` first, then run setup again)", "  ")
 
     complete = {p: {k: env[k] for k in env if k.startswith(f"{p}_JIRA_")} for p, miss in profiles.items() if not miss}
     if complete and _yes("Set up jira_assistant with the profile(s) found?", True, assume_yes):
@@ -267,7 +289,7 @@ def setup(assume_yes: bool = False, client: str | None = None, config_file: Path
         if url:
             prefix = jira_prefix_from_url(url)
             user = _ask("  Account email:", "", assume_yes)
-            token = getpass.getpass("  API token (input hidden): ").strip()
+            token = getpass.getpass(_q("  API token (input hidden): ") + (" " if ui.fancy() else "")).strip()
             if user and token:
                 plan["jira_assistant"] = {
                     f"{prefix}_JIRA_URL": url, f"{prefix}_JIRA_USERNAME": user, f"{prefix}_JIRA_API_TOKEN": token,
@@ -281,12 +303,16 @@ def setup(assume_yes: bool = False, client: str | None = None, config_file: Path
             plan["calendar_assistant"] = {"TODAY_ICS_MAIN": source}
 
     if not plan:
-        print("\nNothing to set up. Run `quillmcp doctor` to see what is missing.")
+        ui.say()
+        ui.say("Nothing to set up. Run `quillmcp doctor` to see what is missing.")
+        ui.end(ui.paint("nothing changed", "yellow"))
         return 1
 
-    print()
+    if not assume_yes:
+        ui.say()  # separates the questions above from the install log
     status = warmup(list(plan))
     if status:
+        ui.end(ui.paint("setup stopped: a server could not be prepared", "red"))
         return status
 
     detected = detect_clients()
@@ -295,13 +321,18 @@ def setup(assume_yes: bool = False, client: str | None = None, config_file: Path
         chosen = _ask(f"\nWhich client? ({', '.join(CLIENTS)})", chosen, assume_yes)
     path = config_file or config_path(chosen)
 
-    print()
+    ui.say()
     for server, server_env in plan.items():
         name = short_name(server)
         if path is not None and _yes(f"Add {name} to {path}? (a backup is kept)", True, assume_yes):
             result = add_to_config(path, name, server_spec(server, server_env or None))
-            print(f"  {name}: {'added' if result == 'added' else 'already there, left unchanged'}")
+            ui.say(f"{name}: {'added' if result == 'added' else 'already there, left unchanged'}", "  ")
         else:
-            print(f"  {name}:\n{client_snippet(server, chosen, env=server_env or None)}\n")
-    print(f"\nDone. Restart {chosen} and try: \"list my open pull requests\".")
+            ui.say(f"{name}:", "  ")
+            print(f"{client_snippet(server, chosen, env=server_env or None)}\n")
+    restart = f"Restart {chosen} and try: \"list my open pull requests\"."
+    if ui.fancy():
+        ui.end(f"{ui.paint('✓ Done.', 'green', 'bold')} {restart}")
+    else:
+        print(f"\nDone. {restart}")
     return 0

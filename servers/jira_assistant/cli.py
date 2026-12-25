@@ -191,7 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="jira-tool",
         description="Atlassian Jira Assistant CLI — multi-tenant, profile-agnostic",
     )
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(dest="command")
 
     # get command
     p_get = subparsers.add_parser("get", help="Get issue details, changelog history, and comments")
@@ -253,6 +253,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if args.command is None:
+        parser.print_help(sys.stderr)
+        return 2
     return args.func(args)
 
 
